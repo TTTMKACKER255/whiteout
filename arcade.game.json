@@ -1,11 +1,11 @@
 {
   "slug": "whiteout",
   "title": "Whiteout: Level 37",
-  "summary": "Find the surface stairwell in a maze of tiled poolrooms. Dive through flooded baths, peek around corners and listen for the Locust.",
+  "summary": "Find the surface stairwell across ten connected districts of Level 37. An office phone rings beyond the baths, the pipes answer back, and the Locust can follow you in silence.",
   "genres": ["Horror", "Exploration"],
   "tags": ["Single player", "First person", "Backrooms"],
   "input": "Keyboard and mouse or touch",
-  "releaseDate": "2026-11-27",
+  "releaseDate": "2026-12-09",
   "buildDir": "arcade-build",
   "entry": "index.html",
   "mediaDir": "arcade-media",

@@ -48,7 +48,7 @@ body.intro .rec .dot{background:#e17064;box-shadow:0 0 7px #ba575c}
 <main class="content"><div class="pre"><span class="index">LVL 37</span><span class="dash"></span><span id="eyebrow">Whiteout / Field recording</span></div>
 <h1 class="title" id="title">Poolrooms</h1><p class="desc" id="desc">The water went still when you looked.<br>Find the surface stairwell.</p><button class="enter" id="enter"><span id="action">Click to Enter</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h16m-6-6 6 6-6 6"/></svg></button><div class="headphone"><svg><use href="#hp"/></svg> Headphones recommended</div><p id="err" role="status" hidden></p></main>
 <footer class="bottom"><b>Controls</b><span class="keys"><span class="keyGroup"><kbd class="key">W</kbd><kbd class="key">A</kbd><kbd class="key">S</kbd><kbd class="key">D</kbd></span>Move</span><span class="keys"><kbd class="key">Mouse</kbd>Look</span><span class="keys"><kbd class="key">Shift</kbd>Sprint</span><span class="keys"><kbd class="key">C</kbd>Crouch</span><span class="keys"><kbd class="key">Space</kbd>Jump / rise</span><span class="keys"><kbd class="key">Ctrl</kbd>Dive</span><span class="keys"><kbd class="key">Q / E</kbd>Peek</span><span class="keys"><kbd class="key">Esc</kbd>Pause</span><span class="edition">ARCHIVE <i>/</i> 37</span></footer></section>
-<div class="hud" id="hud" hidden><div class="hudTop"><i class="dot"></i><b>REC</b><span id="zone">First bath</span><span id="stance" hidden>· Crouched</span></div><time id="clockGame">00:00:00</time><div class="aim"></div><span id="fallbackTip" class="fallbackTip" hidden>Drag to look · Arrow keys to turn</span><div id="thought" aria-live="polite"></div><div class="meter" id="meter" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="meterHead"><span>Stamina</span><span id="stamNum">100</span></div><div class="track"><div class="fill" id="fill"></div></div></div><div id="touchControls" hidden><button class="touch" id="stick">MOVE</button><button class="touch" id="run">RUN</button><button class="touch" id="crouchTouch" aria-pressed="false">CROUCH</button><button class="touch" id="jumpTouch">JUMP</button><button class="touch" id="peekLeft" aria-label="Peek left">◀</button><button class="touch" id="peekRight" aria-label="Peek right">▶</button><button id="pauseTouch">Ⅱ</button></div></div>
+<div class="hud" id="hud" hidden><div class="hudTop"><i class="dot"></i><b>REC</b><span id="zone">First bath</span><span id="bearing" aria-label="Compass bearing">N</span><span id="stance" hidden>· Crouched</span></div><time id="clockGame">00:00:00</time><div class="aim"></div><span id="fallbackTip" class="fallbackTip" hidden>Drag to look · Arrow keys to turn</span><div id="thought" aria-live="polite"></div><div class="meter" id="meter" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="meterHead"><span>Stamina</span><span id="stamNum">100</span></div><div class="track"><div class="fill" id="fill"></div></div></div><div id="touchControls" hidden><button class="touch" id="stick">MOVE</button><button class="touch" id="run">RUN</button><button class="touch" id="crouchTouch" aria-pressed="false">CROUCH</button><button class="touch" id="jumpTouch">JUMP</button><button class="touch" id="peekLeft" aria-label="Peek left">◀</button><button class="touch" id="peekRight" aria-label="Peek right">▶</button><button id="pauseTouch">Ⅱ</button></div></div>
 <!-- Bundled Three.js fallback
 The MIT License
 
@@ -80,10 +80,10 @@ THE SOFTWARE.
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,t)=>a+(b-a)*t;
 function seeded(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 const rand=seeded(18803);
-const QUARTER=Math.PI/2, C=4.5, N=97, dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-const grid=new Uint8Array(N*N), courtAt=new Int8Array(N*N).fill(-1), wet=new Uint8Array(N*N);
-const id=(x,z)=>x+z*N, gx=i=>i%N, gz=i=>Math.floor(i/N);
-const cell=(x,z)=>id(clamp(Math.floor(x/C+.5),0,N-1),clamp(Math.floor(z/C+.5),0,N-1));
+const QUARTER=Math.PI/2,C=4.5,BASE=97,N=385,ROWS=289,ORIGIN=96,dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+const grid=new Uint8Array(N*ROWS), courtAt=new Int8Array(grid.length).fill(-1), wet=new Uint8Array(grid.length);
+const id=(x,z)=>x+ORIGIN+z*N, gx=i=>i%N-ORIGIN, gz=i=>Math.floor(i/N);
+const cell=(x,z)=>id(clamp(Math.floor(x/C+.5),-ORIGIN,N-ORIGIN-1),clamp(Math.floor(z/C+.5),0,ROWS-1));
 const courts=[
   {x0:3,x1:11,z0:19,z1:25,h:5.83,arc:9,piers:[19,22,25],tag:"First bath"},
   {x0:19,x1:25,z0:11,z1:15,h:5.30,arc:22,piers:[11,13,15],tag:"Echo baths"},
@@ -123,14 +123,25 @@ function extraFlood(x,z){
   return (x>46||z>46)&&((x%24>=15&&x%24<=19&&z%18>9)||(z%28>=17&&z%28<=20&&x%20<10));
 }
 
-const startCell=id(5,25),exitCell=id(95,93);
+const startCell=id(5,25);
 
 function neighbours(k){const x=gx(k),z=gz(k);return dirs.map(([dx,dz])=>id(x+dx,z+dz)).filter(n=>grid[n])}
 const distanceFields=new Map();
-function distances(from){if(distanceFields.has(from))return distanceFields.get(from);const d=new Int16Array(N*N).fill(-1),q=[from];d[from]=0;for(let i=0;i<q.length;i++){for(const n of neighbours(q[i]))if(d[n]<0){d[n]=d[q[i]]+1;q.push(n)}}if(distanceFields.size>=64)distanceFields.delete(distanceFields.keys().next().value);distanceFields.set(from,d);return d}
+const floodQueue=new Int32Array(grid.length),offsets=[-N,1,N,-1];
+function distances(from){
+  if(distanceFields.has(from))return distanceFields.get(from);
+  const distance=new Int16Array(grid.length).fill(-1);
+  floodQueue[0]=from;distance[from]=0;let tail=1;
+  for(let i=0;i<tail;i++){
+    const k=floodQueue[i];
+    for(const step of offsets){const n=k+step;if(grid[n]&&distance[n]<0){distance[n]=distance[k]+1;floodQueue[tail++]=n}}
+  }
+  if(distanceFields.size>=12)distanceFields.delete(distanceFields.keys().next().value);
+  distanceFields.set(from,distance);return distance;
+}
 function path(from,to){if(from===to)return [];const d=distances(to);if(d[from]<0)return [];const out=[];while(from!==to){from=neighbours(from).find(k=>d[k]===d[from]-1);out.push(from)}return out}
 function joinPassages(){
-  const protectedCell=new Uint8Array(N*N);
+  const protectedCell=new Uint8Array(grid.length);
   for(const c of courts)for(let z=c.z0-1;z<=c.z1+1;z++)for(let x=c.x0-1;x<=c.x1+1;x++)protectedCell[id(x,z)]=1;
   // Replacing a section of the original maze with a bath can isolate a loop.
   // Cut the shortest available corridor outside all chamber shells and piers.
@@ -138,12 +149,12 @@ function joinPassages(){
     const reached=new Uint8Array(N*N),queue=[startCell];reached[startCell]=1;
     for(let i=0;i<queue.length;i++)for(const k of neighbours(queue[i]))if(!reached[k]){reached[k]=1;queue.push(k)}
     if(!grid.some((open,k)=>open&&!reached[k]))break;
-    const parent=new Int32Array(N*N).fill(-1);let found=-1;
+    const parent=new Int32Array(grid.length).fill(-1);let found=-1;
     for(let i=0;i<queue.length&&found<0;i++){
       const k=queue[i],x=gx(k),z=gz(k);
       for(const [dx,dz] of dirs){
         const xx=x+dx,zz=z+dz,n=id(xx,zz);
-        if(xx<1||zz<1||xx>=N-1||zz>=N-1||reached[n]||parent[n]>=0||!grid[n]&&protectedCell[n])continue;
+        if(xx<1||zz<1||xx>=BASE-1||zz>=BASE-1||reached[n]||parent[n]>=0||!grid[n]&&protectedCell[n])continue;
         parent[n]=k;if(grid[n]){found=n;break}queue.push(n);
       }
     }
@@ -154,14 +165,14 @@ function joinPassages(){
 
 function carve(){
  const stack=[id(1,1)];grid[stack[0]]=1;
- while(stack.length){const k=stack.at(-1),x=gx(k),z=gz(k);const opts=dirs.filter(([dx,dz])=>{const a=x+dx*2,b=z+dz*2;return a>0&&b>0&&a<N-1&&b<N-1&&!grid[id(a,b)]});if(!opts.length){stack.pop();continue}const [dx,dz]=opts[Math.floor(rand()*opts.length)];grid[id(x+dx,z+dz)]=1;const next=id(x+2*dx,z+2*dz);grid[next]=1;stack.push(next)}
- for(let k=0;k<Math.floor(N*N*.145);k++){let x=2+Math.floor(rand()*(N-4)),z=2+Math.floor(rand()*(N-4));if(!grid[id(x,z)]&&((grid[id(x-1,z)]&&grid[id(x+1,z)])||(grid[id(x,z-1)]&&grid[id(x,z+1)])))grid[id(x,z)]=1}
+ while(stack.length){const k=stack.at(-1),x=gx(k),z=gz(k);const opts=dirs.filter(([dx,dz])=>{const a=x+dx*2,b=z+dz*2;return a>0&&b>0&&a<BASE-1&&b<BASE-1&&!grid[id(a,b)]});if(!opts.length){stack.pop();continue}const [dx,dz]=opts[Math.floor(rand()*opts.length)];grid[id(x+dx,z+dz)]=1;const next=id(x+2*dx,z+2*dz);grid[next]=1;stack.push(next)}
+ for(let k=0;k<Math.floor(BASE*BASE*.145);k++){let x=2+Math.floor(rand()*(BASE-4)),z=2+Math.floor(rand()*(BASE-4));if(!grid[id(x,z)]&&((grid[id(x-1,z)]&&grid[id(x+1,z)])||(grid[id(x,z-1)]&&grid[id(x,z+1)])))grid[id(x,z)]=1}
  courts.forEach((c,j)=>{for(let z=c.z0-1;z<=c.z1+1;z++)for(let x=c.x0-1;x<=c.x1+1;x++){const inner=x>=c.x0&&x<=c.x1&&z>=c.z0&&z<=c.z1;grid[id(x,z)]=inner?1:0;if(inner)courtAt[id(x,z)]=j}const mx=(c.x0+c.x1)>>1,mz=(c.z0+c.z1)>>1;
  for(const [x,z,dx,dz] of [[mx|1,c.z0-1,0,-1],[mx|1,c.z1+1,0,1],[c.x0-1,mz|1,-1,0],[c.x1+1,mz|1,1,0]]){grid[id(x,z)]=1;grid[id(x+dx,z+dz)]=1}});
  // The arcade piers occupy real maze cells. Both actors route through the vaults.
  for(const c of courts)for(const z of c.piers)grid[id(c.arc,z)]=0;
  joinPassages();
- for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){
+ for(let z=1;z<BASE-1;z++)for(let x=1;x<BASE-1;x++){
    const k=id(x,z);if(!grid[k])continue;
    const j=courtAt[k];
    wet[k]=j===0?(x>=5&&x<=10&&z>=20&&z<=24):
@@ -176,10 +187,95 @@ function carve(){
 
 }
 carve();
-const exitD=distances(exitCell);for(let k=0;k<grid.length;k++)if(exitD[k]<0){grid[k]=0;wet[k]=0}
-const walkable=Array.from(grid.keys()).filter(k=>grid[k]&&exitD[k]>=0);
+// District boundaries share real doorways on the same navigation grid.
+const districts=[
+  {tag:'First baths',x:0,z:0},
+  {tag:'Personnel offices',x:-1,z:0,room:'Night reception',style:'office',tint:0x97ada1},
+  {tag:'Treatment works',x:1,z:0,room:'Chlorination hall',style:'pump',tint:0x94ae9e},
+  {tag:'Listening gallery',x:0,z:1,room:'Sounding pools',style:'pool',tint:0x89acb9},
+  {tag:'Municipal records',x:-1,z:1,room:'Records annex',style:'office',tint:0xb9ad90},
+  {tag:'Eastern spillway',x:1,z:1,room:'Weir chamber',style:'pool',tint:0x80afa9},
+  {tag:'Deep intake',x:2,z:1,room:'Intake machinery',style:'pump',tint:0xa3af83},
+  {tag:'After-hours baths',x:0,z:2,room:'Blackwater lanes',style:'pool',tint:0x8d9fb1},
+  {tag:'Condensing plant',x:1,z:2,room:'Condensate sumps',style:'pump',tint:0xaaabad},
+  {tag:'Surface exchange',x:2,z:2,room:'Lift machinery',style:'pump',tint:0xabb797}
+];
+const districtAt=new Uint8Array(grid.length),annexRoom=new Int16Array(grid.length).fill(-1);
+const rooms=[],ports=[],apparatus=new Map();
+const legacyCells=Array.from(grid.keys()).filter(k=>grid[k]);
+function createAnnexes(){
+  const side=BASE-1;
+  // Each connecting threshold is counted once, against its owning annex's floor budget.
+  for(let a=0;a<districts.length;a++)for(let b=a+1;b<districts.length;b++){
+    const A=districts[a],B=districts[b],dx=B.x-A.x,dz=B.z-A.z;
+    if(Math.abs(dx)+Math.abs(dz)!==1)continue;
+    for(const line of [25,73]){
+      const x=Math.max(A.x,B.x)*side+(dx?0:line),z=Math.max(A.z,B.z)*side+(dz?0:line);
+      const k=id(x,z);grid[k]=1;districtAt[k]=b;ports.push({a,b,k,dx,dz});
+    }
+  }
+  for(let d=1;d<districts.length;d++){
+    const wing=districts[d],random=seeded(37447+d*5317),ox=wing.x*side,oz=wing.z*side;
+    const at=(x,z)=>id(ox+x,oz+z);
+    let area=ports.filter(port=>port.b===d).length;
+    function open(x,z){const k=at(x,z);if(!grid[k]){grid[k]=1;districtAt[k]=d;area++}}
+    // Different depth-first trees establish each wing's corridors before the rooms are opened.
+    const stack=[[1,1]];open(1,1);
+    while(stack.length){
+      const [x,z]=stack[stack.length-1],options=dirs.filter(([dx,dz])=>{
+        const xx=x+dx*2,zz=z+dz*2;return xx>0&&zz>0&&xx<side&&zz<side&&!grid[at(xx,zz)];
+      });
+      if(!options.length){stack.pop();continue}
+      const [dx,dz]=options[Math.floor(random()*options.length)];
+      open(x+dx,z+dz);open(x+2*dx,z+2*dz);stack.push([x+2*dx,z+2*dz]);
+    }
+    function room(cx,cz,w,h,style,title){
+      const r={cx:ox+cx,cz:oz+cz,w,h,style,title,d,ceiling:style==='office'?3.45:style==='pool'?5.8:4.7};
+      const j=rooms.push(r)-1;
+      for(let z=cz-h;z<=cz+h;z++)for(let x=cx-w;x<=cx+w;x++){
+        open(x,z);const k=at(x,z);annexRoom[k]=j;
+        const inside=Math.abs(x-cx)<w&&Math.abs(z-cz)<h;
+        wet[k]=inside&&(style==='pool'?x!==cx:style==='pump'&&Math.abs(x-cx)>=2&&Math.abs(z-cz)<=1);
+      }
+      // Furniture and pumps occupy entire navigation islands so both actors walk around them.
+      for(const offset of (style==='office'?[-2,2]:style==='pump'?[0]:[])){
+        const k=at(cx+offset,cz);grid[k]=0;wet[k]=0;area--;
+        apparatus.set(k,{style,room:j,phone:style==='office'&&offset===2});
+      }
+      return j;
+    }
+    for(let rz=0;rz<3;rz++)for(let rx=0;rx<3;rx++){
+      const x=13+rx*30+2*Math.floor(random()*5),z=11+rz*30+2*Math.floor(random()*6);
+      const style=(rx+rz)%3===0?'pool':wing.style;
+      room(x,z,3+Math.floor(random()*3),3+Math.floor(random()*3),style,style===wing.style?wing.room: 'Rinse baths');
+    }
+    if(d===1){room(89,25,4,3,'office','Night reception');for(let x=93;x<side;x++)open(x,25)}
+    // Add loops through existing walls. Every added cell has two connected neighbours.
+    const slots=[];
+    for(let z=2;z<side-1;z++)for(let x=2;x<side-1;x++){
+      const k=at(x,z);if(!grid[k]&&!apparatus.has(k)&&((grid[k-1]&&grid[k+1])||(grid[k-N]&&grid[k+N])))slots.push(k);
+    }
+    for(let n=slots.length-1;n>0;n--){const j=Math.floor(random()*(n+1));[slots[n],slots[j]]=[slots[j],slots[n]]}
+    if(area>legacyCells.length||area+slots.length<legacyCells.length)throw Error('District floor budget exceeded');
+    for(let i=0;area<legacyCells.length;i++){grid[slots[i]]=1;districtAt[slots[i]]=d;area++}
+    if(wing.style!=='office'){
+      for(let z=1;z<side;z++)for(let x=1;x<side;x++){
+        const k=at(x,z);if(!grid[k]||annexRoom[k]>=0)continue;
+        // Low service tunnels share the water table of their district's sumps.
+        const channel=(x+3*d)%28,along=(z+5*d)%34;
+        if(channel>=8&&channel<=10&&along<23)wet[k]=1;
+      }
+    }
+
+  }
+}
+createAnnexes();
+const exitCell=id(2*(BASE-1)+91,2*(BASE-1)+93);
+const exitD=distances(exitCell);
+const walkable=Array.from(grid.keys()).filter(k=>grid[k]);
+if(walkable.length!==legacyCells.length*10||walkable.some(k=>exitD[k]<0))throw Error('Incomplete district connection');
 // Precompute the distance to the nearest pool for reflection culling.
-const waterDistance=new Int16Array(N*N).fill(3000),wetFront=walkable.filter(k=>wet[k]);
+const waterDistance=new Int16Array(grid.length).fill(3000),wetFront=walkable.filter(k=>wet[k]);
 for(const k of wetFront)waterDistance[k]=0;
 for(let i=0;i<wetFront.length;i++){const k=wetFront[i];for(const n of neighbours(k))if(waterDistance[n]>waterDistance[k]+1){waterDistance[n]=waterDistance[k]+1;wetFront.push(n)}}
 let T,renderer,scene,camera,composer,bloom,post,water,sun,shadowAnchor=-1,shadowOrigin=new Array(2),nearSpots=[],materials={},signTextures={},assetTime=0,frameNo=0;
@@ -255,12 +351,12 @@ function causticSheet(){
 const shadowCenter={value:null},shadowVisibility={value:0};
 let actorShadow,roomAtlas,lightPattern,airFog,waterFog,underMix=0,bubbleFX;
 function bakedRoomLight(){
-  const s=N*4,bytes=new Uint8Array(s*s*4);
+  const s=BASE*4,bytes=new Uint8Array(s*s*4);
   const slots=courts.map(roofSlots);
   for(let iz=0;iz<s;iz++)for(let ix=0;ix<s;ix++){
     const x=(ix+.5)*.25-.5,z=(iz+.5)*.25-.5,cx=Math.round(x),cz=Math.round(z);
     let wall=2.4,pool=2.4;
-    for(let j=Math.max(0,cz-2);j<=Math.min(N-1,cz+2);j++)for(let i=Math.max(0,cx-2);i<=Math.min(N-1,cx+2);i++){
+    for(let j=Math.max(0,cz-2);j<=Math.min(BASE-1,cz+2);j++)for(let i=Math.max(0,cx-2);i<=Math.min(BASE-1,cx+2);i++){
       const k=id(i,j);if(grid[k]&&!wet[k])continue;
       const dx=Math.max(0,Math.abs(x-i)-.5),dz=Math.max(0,Math.abs(z-j)-.5),dist=dx*dx+dz*dz;
       if(!grid[k])wall=Math.min(wall,dist);else pool=Math.min(pool,dist);
@@ -300,7 +396,7 @@ function roomFinish(material,mode){
     sh.vertexShader='varying vec3 vPoolPos;varying float vUp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvPoolPos=(modelMatrix*vec4(transformed,1.)).xyz;vUp=normal.y;');
     sh.fragmentShader='varying vec3 vPoolPos;varying float vUp;uniform float poolClock,actorStrength;uniform vec2 actorXZ;uniform sampler2D atlas,lightSheet,actorMask;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=vPoolPos.xz+vPoolPos.y*vec2(.40,.26);
-      vec2 baked=texture2D(atlas,(vPoolPos.xz/${(N*C).toFixed(2)}+vec2(${(.5/N).toFixed(8)}))).rg;
+      vec2 baked=texture2D(atlas,(vPoolPos.xz/${(BASE*C).toFixed(2)}+vec2(${(.5/BASE).toFixed(8)}))).rg;
       float corner=(1.-baked.r)*exp(-abs(vPoolPos.y)*.49);
       outgoingLight*=1.-corner*${wall?'.19':'.25'};
       vec2 w=p*.235+.033*vec2(sin(p.y*1.08+poolClock*.48),cos(p.x*.83+poolClock*.39));
@@ -326,10 +422,10 @@ function roomFinish(material,mode){
       vec3 dir=ray/max(.001,length(ray));float shafts=0.;
       for(int k=0;k<4;k++){
         vec3 wpos=vPoolPos+dir*path*(float(k)+.5)*.25;
-        vec2 au=(wpos.xz+vec2(2.25))/${(N*C).toFixed(2)};
+        vec2 au=(wpos.xz+vec2(2.25))/${(BASE*C).toFixed(2)};
         float roof=texture2D(atlas,au).a*10.;
         if(roof>1.&&wpos.y<roof){
-          vec2 skyUV=au+vec2(-.596,.462)*(roof-wpos.y)/${(N*C).toFixed(2)};
+          vec2 skyUV=au+vec2(-.596,.462)*(roof-wpos.y)/${(BASE*C).toFixed(2)};
           shafts+=texture2D(atlas,skyUV).b;
         }
       }
@@ -623,10 +719,11 @@ function ladder(x,z,nx,nz){
 }
 
 const WATERLINE=-.18;
-const floorAt=new Float32Array(N*N);
+const floorAt=new Float32Array(grid.length);
 for(const k of walkable)if(wet[k]){
   const c=courts[courtAt[k]],x=gx(k),z=gz(k);
   let depth=1.65;
+  if(districtAt[k]){floorAt[k]=WATERLINE-(rooms[annexRoom[k]]?.style==='pool'?3.4:2.15);continue}
   if(c&&c.depth){
     const edge=Math.min(x-c.x0,c.x1-x,z-c.z0,c.z1-z);
     depth=c.kind==='well'?Math.min(c.depth,1.55+1.05*edge):c.depth;
@@ -858,7 +955,7 @@ function makeWater(){
   positions.length+=PATCH_STRIDE*PATCH_STRIDE*3;positions.fill(0,first*3);
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));
   geometry.setIndex(new T.BufferAttribute(new Uint32Array((count+(PATCH_STRIDE-1)**2)*6),1).setUsage(T.DynamicDrawUsage));
-  geometry.boundingSphere=new T.Sphere(new T.Vector3((N-1)*C/2,-(N-1)*C/2,0),Math.SQRT2*N*C/2+1);
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(((N-1)/2-ORIGIN)*C,-(ROWS-1)*C/2,0),Math.SQRT2*N*C/2+1);
   waterTiles=Array.from(parts.values());waterPatch={first,x:0,z:0,active:false};
   waterFrustum=new T.Frustum();waterClip=new T.Matrix4();
 
@@ -972,7 +1069,7 @@ function placeBlood(){
     }
   }
   mark(id(4,21),false);mark(id(8,19),true);mark(id(7,17),false);
-  for(const k of walkable)if(k!==startCell&&courtAt[k]<0&&random()<.074)mark(k,random()<.61);
+  for(const k of legacyCells)if(k!==startCell&&courtAt[k]<0&&random()<.074)mark(k,random()<.61);
 }
 
 // Closed ring profiles describe each articulated part. Surface detail is merged
@@ -1320,6 +1417,159 @@ function poseLocust(dt){
   shadow.visible=depth<.13;shadow.position.set(x,.012,z);shadow.rotation.z=-root.rotation.y;
 }
 
+// A chunk owns its vertex buffers. Shared tile textures and the moving water patch
+// stay resident as nearby chunks enter and leave the camera's draw distance.
+const annexChunks=new Map(),CHUNK=12;
+let lastChunk='',phoneDisplay,phoneReceiver;
+const annexMats={};
+function setupAnnex(){
+  for(const [key,src] of [['tile','cast'],['deck','floor'],['pool','basin']]){
+    const m=materials[src];annexMats[key]=new T.MeshStandardMaterial({map:m.map,normalMap:m.normalMap,roughnessMap:m.roughnessMap,roughness:.8,vertexColors:true});
+  }
+  annexMats.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.74});
+  annexMats.steel=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.38});
+  annexMats.light=new T.MeshBasicMaterial({vertexColors:true});
+  for(const port of ports){
+    const x=gx(port.k)*C,z=gz(port.k)*C;
+    for(const [name,sign] of [[districts[port.a].tag,-1],[districts[port.b].tag,1]]){
+      const nx=-port.dx*sign,nz=-port.dz*sign;
+      label(x+nx*.09,2.76,z+nz*.09,nx,nz,2.9,.40,name,(g,w,h)=>plate(g,w,h,name));
+    }
+  }
+  for(const r of rooms){
+    // A cabinet plaque reads at eye level from the clear aisle.
+    if(r.style==='office')label((r.cx-2)*C,0.61,r.cz*C+1.145,0,1,1.64,.3,r.title,(g,w,h)=>plate(g,w,h,r.title));
+  }
+  // A blue compass plate at intersections on the routes out gives the player a
+  // way to recover their bearings without lighting up the creature's corridors.
+  const marked=new Set();
+  for(const src of [startCell,...ports.map(v=>v.k)]){
+    const route=[src,...path(src,exitCell)];
+    for(let i=3;i<route.length-1;i++){
+      const k=route[i];if(marked.has(k)||neighbours(k).length<3||i%5!==0)continue;
+      const x=gx(k),z=gz(k),back=dirs.find(([dx,dz])=>!grid[id(x+dx,z+dz)]&&!apparatus.has(id(x+dx,z+dz)));
+      if(!back)continue;
+      const next=route[i+1],tag='STAIR  /  '+(gx(next)>x?'EAST':gx(next)<x?'WEST':gz(next)>z?'SOUTH':'NORTH');
+      const [dx,dz]=back;label((x+dx*.495)*C,1.65,(z+dz*.495)*C,-dx,-dz,1.24,.24,tag,(g,w,h)=>plate(g,w,h,tag));marked.add(k);
+    }
+  }
+  const phone=rooms.find(r=>r.d===1&&r.cx===-7&&r.cz===25),px=(phone.cx+2)*C,pz=phone.cz*C;
+  const screen=canvas(320,180),crt=screen.getContext('2d');
+  crt.fillStyle='#19372e';crt.fillRect(0,0,320,180);
+  crt.font='bold 17px monospace';crt.fillStyle='#9ae2a7';crt.fillText('POOL AUTHORITY  /  PBX',13,31);
+  crt.fillRect(13,43,294,2);crt.fillText('EXT 037',13,78);crt.fillText('INCOMING CALL',13,113);
+  for(let y=0;y<180;y+=4){crt.fillStyle='rgba(0,0,0,.19)';crt.fillRect(0,y,320,1)}
+  phoneDisplay=new T.Mesh(new T.PlaneGeometry(.75,.43),new T.MeshBasicMaterial({map:texture(screen),color:0x182820}));
+  phoneDisplay.position.set(px-.72,1.43,pz+.69);scene.add(phoneDisplay);
+  const handset={pos:[],nor:[],idx:[]};
+  for(const [x,h,w,z] of [[0,.065,.36,0],[-.18,.10,.095,.025],[.18,.10,.095,.025]]){
+    for(const [normal,...corners] of faces){
+      const i=handset.pos.length/3;
+      for(const [dx,dy,dz] of corners){handset.pos.push(x+dx*w*.5,dy*h*.5,z+dz*.05);handset.nor.push(...normal)}
+      handset.idx.push(i,i+1,i+2,i,i+2,i+3);
+    }
+  }
+  phoneReceiver=new T.Mesh(geom(handset),new T.MeshStandardMaterial({color:0x242b27,roughness:.62}));
+  phoneReceiver.position.set(px+.8,1.144,pz+.63);scene.add(phoneReceiver);
+}
+function plate(g,w,h,title){
+  g.fillStyle='#264748';g.fillRect(0,0,w,h);g.strokeStyle='#c1cabb';g.lineWidth=5;g.strokeRect(7,7,w-14,h-14);
+  g.fillStyle='#ecede0';g.font='bold '+Math.min(h*.53,w*1.58/title.length)+'px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(title.toUpperCase(),w*.5,h*.52);
+}
+function annexChunk(cx,cz){
+  const meshes=[],buffers=new Map(),lights=[];
+  function face(mat,side,x,y,z,w,h,d,color,shade=1){
+    if(!buffers.has(mat))buffers.set(mat,{pos:[],nor:[],uv:[],col:[],idx:[]});
+    const b=buffers.get(mat),f=faces[side],normal=f[0],first=b.pos.length/3;
+    const red=(((color>>16)&255)/255)*shade,green=(((color>>8)&255)/255)*shade,blue=((color&255)/255)*shade;
+    for(let v=1;v<5;v++){
+      const q=f[v],xx=x+q[0]*w*.5,yy=y+q[1]*h*.5,zz=z+q[2]*d*.5;
+      b.pos.push(xx,yy,zz);b.nor.push(...normal);b.uv.push(side<2?zz:xx,side===2||side===3?zz:yy);b.col.push(red,green,blue);
+    }
+    b.idx.push(first,first+1,first+2,first,first+2,first+3);
+  }
+  function block(mat,x,y,z,w,h,d,color){for(let side=0;side<6;side++)face(mat,side,x,y,z,w,h,d,color)}
+  for(let iz=Math.max(0,cz*CHUNK);iz<Math.min(ROWS,(cz+1)*CHUNK);iz++)for(let ix=Math.max(-ORIGIN,cx*CHUNK);ix<Math.min(N-ORIGIN,(cx+1)*CHUNK);ix++){
+    const k=id(ix,iz),d=districtAt[k];if(!d)continue;
+    const wing=districts[d],r=rooms[annexRoom[k]],x=ix*C,z=iz*C,top=r?.ceiling??3.32;
+    if(apparatus.has(k)){
+      const prop=apparatus.get(k);face('deck',2,x,0,z,C,0,C,0xffffff);
+      if(prop.style==='office'){
+        block('paint',x,.14,z,C,.28,C,0x747b70);block('paint',x,.53,z,4.08,.58,2.28,0x687268);block('paint',x,.89,z,4.24,.14,2.34,0x514d43);
+        block('paint',x-.72,1.40,z+.32,.95,.66,.68,0x667265);block('paint',x-.72,1.43,z+.673,.82,.50,.02,0x152820);
+        block('paint',x-.72,1.002,z+.93,.79,.05,.24,0x939688);block('paint',x+.12,.98,z+.63,.36,.023,.51,0xc0be9c);
+        if(prop.phone){
+          block('paint',x+.8,1.032,z+.63,.54,.14,.33,0x242b28);
+          for(let row=0;row<3;row++)for(let col=0;col<3;col++)
+            block('paint',x+.73+col*.055,1.109,z+.66+row*.035,.034,.013,.019,0x959783);
+        }
+        else {block('steel',x+.85,1.28,z+.15,.61,.64,.72,0x7a9289);for(const yy of [1.15,1.44])block('paint',x+.85,yy,z+.53,.28,.044,.05,0x222b24)}
+      }else{
+        block('paint',x,.35,z,C,.70,C,0x526766);block('steel',x,1.34,z,2.58,1.37,2.60,wing.tint);
+        for(const dx of [-.8,-.4,0,.4,.8])block('steel',x+dx,1.60,z,.13,1.05,2.78,0x526767);
+        block('steel',x,2.37,z,.74,.74,1.22,0x84795e);
+      }
+      continue;
+    }
+    if(!grid[k])continue;
+    if((ix%96===0&&iz%96!==0)||(iz%96===0&&ix%96!==0)){
+      const eastWest=ix%96===0;
+      block('paint',x,2.76,z,eastWest?.12:3.04,.44,eastWest?3.04:.12,0x304849);
+      for(const side of [-1,1])block('steel',x+(eastWest?0:side),3.03,z+(eastWest?side:0),.028,.58,.028,0x606e68);
+    }
+    const level=floorAt[k],office=r?.style==='office',hash=Math.abs(ix*19+iz*31+d*17),fixture=r?(ix%3===0&&iz%3===1):hash%8===0;
+    const shade=r?((office?.34:.53)+.25*(.5+.5*Math.cos(ix*1.47)*Math.cos(iz*1.15))):(.18+.48*(.5+.5*Math.sin(ix*.48+iz*.32+d))**2);
+    face(wet[k]?'pool':'deck',2,x,level,z,C,0,C,office?0xb4aaa0:0xe3ebe1,shade);
+    face('paint',3,x,top,z,C,0,C,office?0x747d73:wing.tint,shade*.84);
+    if(office){
+      face('paint',3,x,top-.012,z,C,0,.025,0x53605b);
+      face('paint',3,x,top-.014,z,.025,0,C,0x53605b);
+      if((ix+iz)%4===0){
+        face('paint',3,x+.6,top-.02,z,.76,0,.42,0x374740);
+        for(let t=0;t<5;t++)face('steel',3,x+.6,top-.025,z-.15+t*.067,.71,0,.025,0x81948c);
+      }
+    }
+    if(fixture){
+      const width=office?1.95:r?2.42:1.38;
+      face('paint',3,x,top-.019,z,width+.16,0,.46,0x4c5c57);
+      face('light',3,x,top-.034,z,width,0,.26,office?0xffe7ab:0xc8eeed,1.52);
+      lights.push({x,y:top-.09,z,tx:x+.12,tz:z+.11});
+    }
+    for(const [dx,dz] of dirs){
+      const n=id(ix+dx,iz+dz),side=dx>0?1:dx<0?0:dz>0?5:4,wx=x+dx*C/2,wz=z+dz*C/2;
+      const wall=(mat,lo,hi,color,tone,inset=0)=>face(mat,side,wx-dx*inset,(lo+hi)/2,wz-dz*inset,dx?0:C,hi-lo,dz?0:C,color,tone);
+      if(!grid[n]&&!apparatus.has(n)){
+        wall('tile',level,top,office?0xe0d8bd:0xe1ebe5,shade);
+        wall('paint',1.09,1.20,wing.tint,shade*.60,.009);
+        if(office&&hash%3===0){
+          wall('steel',1.39,2.51,0x495e55,.89,.018);
+          for(let t=0;t<5;t++)wall('paint',1.47+t*.20,1.51+t*.20,0xc3c3a7,.9,.027);
+        }
+      }else if(grid[n]){
+        if(floorAt[n]>level+.01)wall('pool',level,floorAt[n],0xa7cfbf,.84);
+        const nextTop=rooms[annexRoom[n]]?.ceiling??3.32;
+        if(top>nextTop+.01)wall('tile',nextTop,top,wing.tint,.79);
+      }
+    }
+  }
+  for(const [mat,b] of buffers){const mesh=new T.Mesh(geom(b),annexMats[mat]);mesh.castShadow=mat==='paint'||mat==='tile'||mat==='steel';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;scene.add(mesh);meshes.push(mesh)}
+  return {meshes,lights};
+}
+function streamAnnex(){
+  const x=Math.floor(camera.position.x/(C*CHUNK)),z=Math.floor(camera.position.z/(C*CHUNK));
+  const key=x+','+z;if(key===lastChunk)return;lastChunk=key;
+  const radius=Math.ceil(camera.far/(C*CHUNK))+1,keep=new Set();
+  for(let j=z-radius;j<=z+radius;j++)for(let i=x-radius;i<=x+radius;i++){
+    if(i<0-ORIGIN/CHUNK||i*CHUNK>=N-ORIGIN||j<0||j*CHUNK>=ROWS)continue;
+    if(i>=0&&i<7&&j<7)continue;
+    const name=i+','+j;keep.add(name);
+    if(!annexChunks.has(name))annexChunks.set(name,annexChunk(i,j));
+  }
+  for(const [name,ch] of annexChunks)if(!keep.has(name)){
+    for(const mesh of ch.meshes){scene.remove(mesh);mesh.geometry.dispose()}annexChunks.delete(name);
+  }
+}
+
 function makeWorld(){
   materials.cast=ceramic('wall',.265,[224,228,211],[139,151,141],.245);
   materials.floor=ceramic('deck',.315,[215,212,188],[130,133,116],.67);
@@ -1335,10 +1585,10 @@ function makeWorld(){
   materials.lit=new T.MeshBasicMaterial({color:new T.Color(1.75,1.84,1.75),vertexColors:true});
   materials.glass=new T.MeshBasicMaterial({color:0x849d96,vertexColors:true});
   for(const [mat,mode] of [[materials.cast,'wall'],[materials.rim,'wall'],[materials.floor,'deck'],[materials.basin,'basin']])roomFinish(mat,mode);
-  const fromBath=new Int16Array(N*N).fill(99),front=walkable.filter(k=>courtAt[k]>=0);
+  const fromBath=new Int16Array(grid.length).fill(99),front=legacyCells.filter(k=>courtAt[k]>=0);
   for(const k of front)fromBath[k]=0;
-  for(let h=0;h<front.length;h++){const k=front[h];for(const n of neighbours(k))if(fromBath[n]>fromBath[k]+1){fromBath[n]=fromBath[k]+1;front.push(n)}}
-  for(const k of walkable){
+  for(let h=0;h<front.length;h++){const k=front[h];for(const n of neighbours(k))if(!districtAt[n]&&fromBath[n]>fromBath[k]+1){fromBath[n]=fromBath[k]+1;front.push(n)}}
+  for(const k of legacyCells){
     const ix=gx(k),iz=gz(k),x=ix*C,z=iz*C,ci=courtAt[k],hall=ci<0;
     const blind=hall&&fromBath[k]>3&&((ix>13&&iz>19&&(ix+iz)%15<10)||(ix<13&&iz<14)||(ix>23&&iz<10));
     const fixture=hall&&!blind&&(ix+3*iz)%7===0;
@@ -1427,7 +1677,7 @@ function makeWorld(){
  f(0,1.45,.06,2.44,2.9,.15,'frame',1);f(0,1.5,.16,2.19,2.7,.08,'lit',2.15);
  for(let i=0;i<6;i++)f(0,.07+i*.068,1.06-i*.158,2.4,.14+i*.13,.185,'sill',.95);
  label(xx+nx*.17,3.02,zz+nz*.17,nx,nz,2.76,.48,'exit',(g,w,h)=>{g.fillStyle='#315d5e';g.fillRect(0,0,w,h);ink(g,w*.1,'STAIR  /  EXIT',28,h*.74,'#f2e8d0')});anchors.push({x:xx+nx*.7,y:2.5,z:zz+nz*.7,tx:ex,tz:ez});
- placeBlood();bakeSolids();flush();makeWater();makeLocust();
+ placeBlood();bakeSolids();flush();makeWater();makeLocust();setupAnnex();
 }
 function initGraphics(){
  renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance',alpha:false});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.99;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
@@ -1471,11 +1721,21 @@ function titleCamera(){
   camera.lookAt(21+10*Math.sin(yaw),1.62,113.8-10*Math.cos(yaw));
 }
 function updateLights(force=false){
+ streamAnnex();
  const x=camera.position.x,z=camera.position.z,k=cell(x,z);if(!force&&k===shadowAnchor)return;shadowAnchor=k;
  // Reuse the last water reflection in dry hallways with no view of a basin.
  if(water){const canSeeWater=courtAt[k]>=0||waterDistance[k]<=10;if(canSeeWater&&water.userData.nearFlood===false)water.forceUpdate=true;water.userData.nearFlood=canSeeWater}
  if(force||shadowOrigin[0]===undefined||Math.hypot(x-shadowOrigin[0],z-shadowOrigin[1])>12){const ax=Math.round(x/5)*5,az=Math.round(z/5)*5;sun.target.position.set(ax,0,az);sun.position.set(ax-31,52,az+24);renderer.shadowMap.needsUpdate=true;shadowOrigin=[x,z]}
- const s=anchors.slice().sort((a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2);nearSpots.forEach((l,i)=>{const a=s[i];l.position.set(a.x,a.y,a.z);l.target.position.set(a.tx,.04,a.tz);l.intensity=93})
+ const nearest=[],dist=[];
+ function consider(anchor){
+   const ds=(anchor.x-x)**2+(anchor.z-z)**2;
+   if(dist.length===3&&ds>=dist[2])return;
+   let i=0;while(i<dist.length&&dist[i]<=ds)i++;
+   nearest.splice(i,0,anchor);dist.splice(i,0,ds);if(dist.length>3){dist.pop();nearest.pop()}
+ }
+ for(const a of anchors)consider(a);
+ for(const ch of annexChunks.values())for(const a of ch.lights)consider(a);
+ nearSpots.forEach((l,i)=>{const a=nearest[i];l.position.set(a.x,a.y,a.z);l.target.position.set(a.tx,.04,a.tz);l.intensity=93});
 }
 // Embedded footfalls and synthesized voices share one short, reflective room impulse.
 const audio={ctx:null,master:null,room:null,white:null,brown:null,air:null,pulse:0,breath:0,drip:0};
@@ -1497,7 +1757,7 @@ function audioInit(){
 }
 function audioLevel(live){const a=audio;if(!a.ctx||!a.master)return;const t=a.ctx.currentTime;a.master.gain.setTargetAtTime(muted||!live?0:.60,t,.045);a.air.gain.setTargetAtTime(live?1:.001,t,.32)}
 function voice(x,z,level=1,referenceDistance=3,sourceY=null){const a=audio,ac=a.ctx;if(!ac||!a.master||muted)return null;let source=ac.createGain();source.gain.value=level;
- if(x!==null){const pan=ac.createPanner();pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=referenceDistance;pan.maxDistance=90;pan.rolloffFactor=.85;pan.setPosition(x,sourceY??(x===loc.x&&z===loc.z?1.45-loc.sink:.85),z);if(sourceY!==null&&!loc.clear){
+ if(x!==null){const pan=ac.createPanner();pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=referenceDistance;pan.maxDistance=90;pan.rolloffFactor=.85;pan.setPosition(x,sourceY??(x===loc.x&&z===loc.z?1.45-loc.sink:.85),z);if(sourceY!==null&&!hasSight(x,z,p.x,p.z)){
   const muffle=ac.createBiquadFilter();muffle.type='lowpass';muffle.frequency.value=1350;muffle.Q.value=.71;
   source.connect(muffle);muffle.connect(pan);setTimeout(()=>muffle.disconnect(),3200);
  }else source.connect(pan);pan.connect(a.master);pan.connect(a.room);setTimeout(()=>pan.disconnect(),3200)}else{source.connect(a.master);source.connect(a.room)}setTimeout(()=>source.disconnect(),3100);return source}
@@ -1602,7 +1862,8 @@ function locustCryBuffer(ac,fatal,variation){
 function locStep(occluded){
   const side=Math.floor(loc.gait/Math.PI)%2,wetFoot=!!wet[cell(loc.x,loc.z)];
   const swimming=loc.swimPose>.55;
-  const out=voice(loc.x,loc.z,occluded?.58:1.03,3,swimming?1.05-loc.sink:.10-loc.sink);
+  const quiet=loc.mode==='stalk'?(wetFoot?.36:.065):1;
+  const out=voice(loc.x,loc.z,(occluded?.58:1.03)*quiet,3,swimming?1.05-loc.sink:.10-loc.sink);
   if(!out)return;
   if(swimming){
     hiss(out,true,.34,.77,710,180,.83);
@@ -1627,10 +1888,72 @@ function ambience(dt){const a=audio;if(!a.ctx||!a.master)return;const L=a.ctx.li
  if((a.pulse-=dt)<=0&&p.panic>.43){const o=voice(null,null,p.panic);tone(o,82,37,.12,.24);tone(o,64,33,.13,.17,'sine',.14);a.pulse=.95-.34*p.panic}
  if((a.drip-=dt)<=0){const o=voice(p.x+Math.sin(gameTime*2)*8,p.z+Math.cos(gameTime*.58)*9,.43);tone(o,1080,525,.14,.085);tone(o,670,497,.18,.045,'sine',.095);a.drip=5+Math.random()*9}
 }
+// The handset, pipework and drains have fixed physical sources. Quiet intervals
+// and one-use locations keep a player circling a room from replaying its scare.
+const disturbances={next:0,seen:new Set(),officeTime:-100,blackout:0,drip:null};
+function resetDisturbances(){
+  disturbances.next=17+Math.random()*14;disturbances.seen.clear();
+  disturbances.officeTime=-100;disturbances.blackout=0;disturbances.drip=null;
+  if(phoneDisplay)phoneDisplay.material.color.setHex(0x182820);
+  if(phoneReceiver)phoneReceiver.rotation.z=0;
+}
+function ringDesk(x,z){
+  const out=voice(x,z,.87,5,1.1);
+  for(const delay of [0,.11,.22,.33,.64,.75,.86]){
+    tone(out,846,837,.082,.115,'sine',delay);tone(out,1022,997,.073,.075,'triangle',delay);
+  }
+}
+function disturb(dt){
+  const e=disturbances,k=cell(p.x,p.z),room=rooms[annexRoom[k]];
+  const age=gameTime-e.officeTime;
+  if(age<4.3){
+    const ring=age<1.03||age>2.05&&age<3.05;
+    phoneReceiver.rotation.z=ring?.11*Math.sin(age*68):0;
+    phoneDisplay.material.color.setHex(ring?0x8dcba8:age>3.15?0x182820:0x233c31);
+    if(age>2.05&&!e.seen.has('callback')){e.seen.add('callback');ringDesk(-5*C+.8,25*C+.63)}
+    if(age>3.15&&!e.seen.has('disconnect')){
+      e.seen.add('disconnect');const o=voice(-5*C+.8,25*C+.63,.8,4,1.1);
+      hiss(o,false,.12,.62,3400,410,.9);tone(o,161,54,.15,.21,'triangle');
+      phoneDisplay.material.color.setHex(0x182820);
+    }
+  }
+  if(e.drip&&gameTime>=e.drip.at){
+    const {x,z}=e.drip;e.drip=null;splashAt(x,z,1.0);
+    const o=voice(x,z,.91,4,.05);hiss(o,true,.40,.70,1180,130,.7);tone(o,165,48,.23,.28);
+  }
+  e.blackout=Math.max(0,e.blackout-dt);
+  if(!e.seen.has('handset')&&Math.hypot(p.x-(-5*C+.8),p.z-(25*C+.63))<15&&gameTime>7){
+    e.seen.add('handset');e.officeTime=gameTime;ringDesk(-5*C+.8,25*C+.63);e.next=gameTime+25;return;
+  }
+  if(gameTime<e.next||loc.mode==='hunt'||p.submerged)return;
+  e.next=gameTime+16+Math.random()*22;
+  const region=Math.floor(gx(k)/12)+','+Math.floor(gz(k)/12);
+  if(e.seen.has(region))return;
+  // Choose a hidden or rear source close enough for positional audio to matter.
+  const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw),sources=[];
+  for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
+    const n=k+dx+dz*N;if(!grid[n]||Math.hypot(dx,dz)<1.25||dx*backX+dz*backZ<.2)continue;
+    sources.push(n);
+  }
+  if(!sources.length)return;
+  const pools=sources.filter(n=>wet[n]),n=(pools.length?pools:sources)[Math.floor(Math.random()*(pools.length||sources.length))];
+  const x=gx(n)*C,z=gz(n)*C,o=voice(x,z,.72,5,wet[n]?.1:2.5);e.seen.add(region);
+  if(wet[n]){
+    tone(o,680,430,.09,.12);e.drip={x,z,at:gameTime+.58};
+  }else if(room?.style==='pump'||Math.random()<.48){
+    for(const t of [0,.18,.55]){tone(o,164,49,.22,.23,'triangle',t);hiss(o,true,.10,.48,1680,340,1.4,t)}
+    e.blackout=.88;
+  }else{
+    // A tile scrape ends in a small latch click, just off the player's shoulder.
+    hiss(o,true,.61,.50,910,440,2.6);hiss(o,false,.15,.13,4200,1600,1.1,.38);
+    tone(o,620,130,.056,.14,'triangle',.74);
+  }
+}
+
 function resetGame(){
  Object.assign(p,{x:gx(startCell)*C,z:gz(startCell)*C,y:1.65,yaw:-.63,pitch:-.035,vx:0,vz:0,stamina:1,cooldown:0,bob:0,stride:0,panic:0,noise:0,distance:0,wet:false,crouchToggle:false,crouched:false,swimPhase:0,strokes:0,foot:0,depth:0,diveV:0,submerged:false,diveToggle:false,airY:0,airV:0,eyeBase:1.65,jumpNext:false,lean:0});
- const k=id(7,19); // First sighting in the far doorway; this is the same actor that patrols and hunts.
- Object.assign(loc,{x:gx(k)*C,z:gz(k)*C,path:[],goal:-1,mode:'patrol',gait:0,motion:0,sink:0,swimPose:0,listen:0,nextListen:6.4,alertAt:-20,clear:false,heading:Math.atan2(p.x-gx(k)*C,p.z-gz(k)*C),remember:0,repath:0,step:.65,call:8,phase:0,lastCry:-10,patrolCry:12+Math.random()*5});underMix=0;for(const a of bubbleFX.items)a.live=false;bubbleFX.mesh.visible=false;bubbleFX.timer=0;for(const leg of creature.legs)leg.contact=null;creature.root.rotation.y=loc.heading;gameTime=0;deathTime=0;heardFrom=-1;lastThought=-20;captionEnd=-1;stamDisplay=-1;zoneDisplay='';audio.breath=0;audio.pulse=0;audio.drip=4;resetWater();keys.clear();clearJoy();$('thought').style.opacity=0;camera.fov=67;camera.updateProjectionMatrix();updateCamera(0);updateHud();updateLights(true)
+ const k=chooseSpawn();resetDisturbances();
+ Object.assign(loc,{x:gx(k)*C,z:gz(k)*C,path:[],goal:-1,mode:'patrol',gait:0,motion:0,sink:0,swimPose:0,listen:0,nextListen:6.4,stalkAfter:16+Math.random()*18,stalkUntil:0,flankAt:0,alertAt:-20,clear:false,heading:Math.atan2(p.x-gx(k)*C,p.z-gz(k)*C),remember:0,repath:0,step:.65,call:8,phase:0,lastCry:-10,patrolCry:12+Math.random()*5});underMix=0;for(const a of bubbleFX.items)a.live=false;bubbleFX.mesh.visible=false;bubbleFX.timer=0;for(const leg of creature.legs)leg.contact=null;creature.root.rotation.y=loc.heading;gameTime=0;deathTime=0;heardFrom=-1;lastThought=-20;captionEnd=-1;stamDisplay=-1;zoneDisplay='';audio.breath=0;audio.pulse=0;audio.drip=4;resetWater();keys.clear();clearJoy();$('thought').style.opacity=0;camera.fov=67;camera.updateProjectionMatrix();updateCamera(0);updateHud();updateLights(true)
 }
 const TURN_SPEED=1.12,LOCUST_WALK=1.83*TURN_SPEED,LOCUST_RUN=4.12*TURN_SPEED;
 const archCells=new Map();
@@ -1641,7 +1964,7 @@ function registerVault(x,z,nx,nz,width,depth,spring,rise){
   }
 }
 function headroom(x,z,r=.18){
-  const k=cell(x,z),j=courtAt[k];let top=j<0?3.18:courts[j].h;
+  const k=cell(x,z),j=courtAt[k];let top=districtAt[k]?(rooms[annexRoom[k]]?.ceiling??3.32):j<0?3.18:courts[j].h;
   const arches=archCells.get(k);if(!arches)return top;
   for(const a of arches){
     const dx=x-a.x,dz=z-a.z;
@@ -1796,29 +2119,85 @@ function updateCamera(dt){
 
 }
 function navigate(goal){if(goal===loc.goal&&loc.path.length)return;const k=cell(loc.x,loc.z),first=loc.path[0];if(first!==undefined){loc.path=[first,...path(first,goal)]}else{loc.path=path(k,goal);if(Math.hypot(loc.x-gx(k)*C,loc.z-gz(k)*C)>.14)loc.path.unshift(k)}loc.goal=goal}
-function patrol(){const origin=cell(loc.x,loc.z),d=distances(origin),pd=distances(cell(p.x,p.z));let choices=walkable.filter(k=>d[k]>=5&&d[k]<=14&&pd[k]>=4&&pd[k]<=14);if(!choices.length)choices=walkable.filter(k=>d[k]>=3&&d[k]<=9);navigate(choices[Math.floor(Math.random()*choices.length)]??origin)}
+const recentSpawns=[];
+const spawnCells=walkable.filter(k=>{
+  const x=gx(k)*C,z=gz(k)*C,route=distances(startCell)[k]*C;
+  const sx=gx(startCell)*C,sz=gz(startCell)*C;
+  return !wet[k]&&route>=82&&route<=165&&Math.hypot(x-sx,z-sz)>=54&&!hasSight(sx,sz,x,z);
+});
+function chooseSpawn(){
+  const pool=spawnCells.filter(k=>!recentSpawns.includes(k));
+  const k=pool[Math.floor(Math.random()*pool.length)];
+  recentSpawns.push(k);if(recentSpawns.length>6)recentSpawns.shift();
+  return k;
+}
+function playerSeesLocust(){
+  if(!loc.clear)return false;
+  const x=loc.x-p.x,z=loc.z-p.z,d=Math.hypot(x,z);
+  if(d<.01)return true;
+  const horizontal=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+  return (-Math.sin(p.yaw)*x-Math.cos(p.yaw)*z)/d>Math.cos(horizontal+.10);
+}
+function rearApproach(pk,lk){
+  const field=distances(lk),backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
+  let target=pk,best=-Infinity;
+  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+    const k=pk+dx+dz*N,rear=dx*backX+dz*backZ;
+    if(!grid[k]||field[k]<0||rear<.55||Math.hypot(dx,dz)>2.4)continue;
+    const score=rear-.11*field[k]+(wet[k]?0:.7);
+    if(score>best){best=score;target=k}
+  }
+  return target;
+}
+function patrol(){
+  const origin=cell(loc.x,loc.z),pk=cell(p.x,p.z),pd=distances(pk);
+  if(pd[origin]>16){
+    const route=path(origin,pk);navigate(route[Math.min(route.length-1,4+Math.floor(Math.random()*6))]);return;
+  }
+  const d=distances(origin),options=[];
+  for(let dz=-12;dz<=12;dz++)for(let dx=-12;dx<=12;dx++){
+    const k=origin+dz*N+dx;if(d[k]>=4&&d[k]<=12&&pd[k]>=4&&pd[k]<=14)options.push(k);
+  }
+  navigate(options[Math.floor(Math.random()*options.length)]??origin);
+}
 function advanceLocust(dt){
  const pk=cell(p.x,p.z),lk=cell(loc.x,loc.z),dist=Math.hypot(p.x-loc.x,p.z-loc.z);loc.repath-=dt;loc.remember=Math.max(0,loc.remember-dt);
  if(loc.repath<=0){loc.repath=.44;const near=dist<25,see=near&&(hasSight(loc.x,loc.z,p.x,p.z)||Math.abs(p.lean)>.3&&hasSight(loc.x,loc.z,p.x+Math.cos(p.yaw)*p.lean,p.z-Math.sin(p.yaw)*p.lean));loc.clear=see;const graph=distances(pk)[lk]*C;
  const awareness=p.crouched?.85:1;
  const heard=gameTime>7&&p.noise*awareness>.45&&graph<(12+p.noise*51)*awareness;
  const sensed=gameTime>9&&see&&dist<(loc.mode==='hunt'?16:3.8)*awareness;
- if(heard||sensed){const old=loc.mode;loc.mode='hunt';loc.remember=9.5;heardFrom=pk;navigate(pk);if(old!=='hunt'){loc.listen=0;loc.alertAt=gameTime;scream();loc.call=6+Math.random()*5}}
+ const stalking=loc.mode==='stalk',seen=playerSeesLocust();
+ const surprise=stalking&&see&&(dist<2.4||seen&&dist<17);
+ if(surprise||(!stalking&&(heard||sensed))||stalking&&heard&&p.noise>.82){const old=loc.mode;loc.mode='hunt';loc.remember=9.5;heardFrom=pk;navigate(pk);if(old!=='hunt'){loc.listen=0;loc.alertAt=gameTime;scream();loc.call=6+Math.random()*5}}
  else if(loc.mode==='hunt'){if(loc.remember<=0){loc.mode='patrol';loc.goal=-1;loc.path=[];patrol()}else if(heardFrom>=0&&loc.goal!==heardFrom)navigate(heardFrom)}
+ if(loc.mode==='patrol'&&gameTime>=loc.stalkAfter){
+   loc.stalkAfter=gameTime+12+Math.random()*15;
+   if(graph<=180&&!seen&&Math.random()<(p.crouched?.46:.68)){
+     loc.mode='stalk';loc.stalkUntil=gameTime+30+Math.random()*18;loc.flankAt=0;loc.listen=0;
+   }
+ }
+ if(loc.mode==='stalk'){
+   if(gameTime>loc.stalkUntil){loc.mode='patrol';loc.stalkAfter=gameTime+18+Math.random()*16;patrol()}
+   else if(gameTime>=loc.flankAt||!loc.path.length){
+     const flank=rearApproach(pk,lk),atRear=dist<12&&!seen&&hasSight(loc.x,loc.z,p.x,p.z);
+     navigate(atRear?pk:flank);loc.flankAt=gameTime+1.25;
+   }
+ }
  if(loc.mode==='patrol'&&!loc.path.length)patrol()
  }
  const chase=loc.mode==='hunt';
- if(!chase&&gameTime>3){
+ const creeping=loc.mode==='stalk';
+ if(loc.mode==='patrol'&&gameTime>3){
    if(loc.listen>0)loc.listen=Math.max(0,loc.listen-dt);
    else if((loc.nextListen-=dt)<=0){loc.listen=1.15+Math.random()*.7;loc.nextListen=7+Math.random()*7}
  }
- const speed=(chase?LOCUST_RUN:LOCUST_WALK)*(wet[lk]?.62:1);
+ const speed=(chase?LOCUST_RUN:creeping?(dist<13?1.42:2.85):LOCUST_WALK)*(wet[lk]?.62:1);
  const floor=-floorAt[lk],waterborne=wet[lk]&&floor>2.24;
  const dive=waterborne&&chase&&p.submerged?clamp(1.35-p.y,1.14,floor):1.19;
  const targetSink=wet[lk]?(waterborne?dive:floor):0;
  loc.sink+=clamp(targetSink-loc.sink,-dt*4.2,dt*2.25);
  loc.swimPose=mix(loc.swimPose,waterborne?1:0,1-Math.exp(-dt*4.3));
- let tx=loc.x,tz=loc.z;const direct=chase&&pk===lk&&loc.clear&&gameTime>9;
+ let tx=loc.x,tz=loc.z;const direct=(chase||creeping)&&pk===lk&&loc.clear&&gameTime>9;
  if(direct){tx=p.x;tz=p.z}else if(loc.path.length){tx=gx(loc.path[0])*C;tz=gz(loc.path[0])*C}
  const dx=tx-loc.x,dz=tz-loc.z,len=Math.hypot(dx,dz),m=gameTime<3||(!chase&&loc.listen>0)?0:Math.min(len,dt*speed);const before=Math.floor(loc.gait/Math.PI);loc.gait+=m*Math.PI/(chase?1.18:.88);loc.motion=mix(loc.motion,m>.0001?1:0,1-Math.exp(-dt*9));if(m>.0001)loc.heading=Math.atan2(dx,dz);if(len>.0001){loc.x+=dx/len*m;loc.z+=dz/len*m}if(!direct&&len-m<.035&&loc.path.length)loc.path.shift();
  if(Math.floor(loc.gait/Math.PI)!==before){
@@ -1828,9 +2207,9 @@ function advanceLocust(dt){
      splashAt(loc.x+Math.cos(loc.heading)*side,loc.z-Math.sin(loc.heading)*side,chase?.82:.47);
    }
  }
- if(!chase){loc.patrolCry-=dt;if(loc.patrolCry<=0 && dist<47){scream();loc.patrolCry=29+Math.random()*17}}
+ if(loc.mode==='patrol'){loc.patrolCry-=dt;if(loc.patrolCry<=0 && dist<47){scream();loc.patrolCry=29+Math.random()*17}}
  if(chase&&(loc.call-=dt)<=0&&len>.1){scream();loc.call=6+Math.random()*4}
- const percept=clamp(1-(dist-1)/19,0,1)*(loc.clear?1:.64);p.panic=mix(p.panic,percept,1-Math.exp(-dt*2.2));
+ const percept=creeping&&!playerSeesLocust()?0:clamp(1-(dist-1)/19,0,1)*(loc.clear?1:.64);p.panic=mix(p.panic,percept,1-Math.exp(-dt*2.2));
  if(gameTime-lastThought>10&&p.panic>.34)say(p.panic>.72?"It's right behind me. Move.":"Those footsteps aren’t mine.");
  if(gameTime>captionEnd)$('thought').style.opacity=0;
  if(gameTime>9&&dist<.82&&p.y+.18>-loc.sink&&p.y-(p.wet?.65:1.5)<2.7-loc.sink&&hasSight(loc.x,loc.z,p.x,p.z)){state='caught';deathTime=0;p.panic=1;keys.clear();scream(true);$('thought').style.opacity=0}
@@ -1841,7 +2220,8 @@ function updateHud(){
  if(touchMode){const crouch=p.wet?'DIVE':'CROUCH',jump=p.wet?'RISE':'JUMP';if($('crouchTouch').textContent!==crouch)$('crouchTouch').textContent=crouch;if($('jumpTouch').textContent!==jump)$('jumpTouch').textContent=jump}
  $('crouchTouch').setAttribute('aria-pressed',String(p.crouched));
  const stamina=Math.round(p.stamina*100);if(stamina!==stamDisplay||p.cooldown>0){stamDisplay=stamina;$('fill').style.transform='scaleX('+p.stamina+')';$('stamNum').textContent=p.cooldown>0?'WINDED':String(stamina).padStart(2,'0');$('meter').classList.toggle('tired',p.cooldown>0||stamina<20);$('meter').setAttribute('aria-valuenow',stamina)}
- let k=cell(p.x,p.z),j=courtAt[k];const zone=j>=0?courts[j].tag:(wet[k]?'Flooded passage':'Changing passage');if(zone!==zoneDisplay){zoneDisplay=zone;$('zone').textContent=zone}$('clockGame').textContent=qTime(gameTime);
+ const bearing=['N','W','S','E'][((Math.round(p.yaw/QUARTER)%4)+4)%4];if($('bearing').textContent!==bearing)$('bearing').textContent=bearing;
+ let k=cell(p.x,p.z),j=courtAt[k];const zone=j>=0?courts[j].tag:districtAt[k]?(rooms[annexRoom[k]]?.title??districts[districtAt[k]].tag):(wet[k]?'Flooded passage':'Changing passage');if(zone!==zoneDisplay){zoneDisplay=zone;$('zone').textContent=zone}$('clockGame').textContent=qTime(gameTime);
 }
 function menu(mode){state=mode;document.body.classList.toggle('intro',mode==='menu');document.body.classList.remove('dead','paused','won');if(mode!=='menu')document.body.classList.add(mode);
  const modes={menu:['Poolrooms','Whiteout / Field recording','Click to Enter','The water went still when you looked.<br>Find the surface stairwell.','CAM 01  /  FIRST BATH'],
@@ -1881,13 +2261,13 @@ function loop(now){
  assetTime+=dt;frameNo++;lastRender=wallClock;
  if(state==='play'){gameTime+=dt;const steps=Math.ceil(dt/.025),sdt=dt/steps;for(let i=0;i<steps&&state==='play';i++){
  movePlayer(sdt);waterTick(sdt);if(Math.hypot(p.x-gx(exitCell)*C,p.z-gz(exitCell)*C)<1.55){menu('won');break}advanceLocust(sdt)}
- if(state==='play'){updateBubbles(dt);updateHud()}updateCamera(dt);if(state==='play')ambience(dt);updateLights();
+ if(state==='play'){disturb(dt);updateBubbles(dt);updateHud()}updateCamera(dt);if(state==='play')ambience(dt);updateLights();
  // Resolution adjusts only after a sustained frame-time change.
  if(!softwareRenderer&&real<1.5){frameCost=mix(frameCost,Math.min(real,.12),.065);slowFrames=frameCost>.022?slowFrames+1:0;fastFrames=frameCost<.0178?fastFrames+1:0;if(slowFrames>70&&quality>.61){quality=Math.max(.60,quality-.10);slowFrames=0;resize()}else if(fastFrames>500&&quality<1){quality=Math.min(1,quality+.05);fastFrames=0;resize()}}}
  if(state==='caught'){deathTime+=dt;updateCamera(dt);if(deathTime>.80){menu('dead');staticScreen();return}}
  if(state==='menu')assetTime=wallClock;
  poolClock.value=assetTime;water.material.uniforms.time.value=assetTime;if(hydro.dirty)packHydro();if(state==='play'||state==='caught')uploadSplashFX();
- post.uniforms.time.value=wallClock;post.uniforms.panic.value=state==='caught'?1:state==='menu'?0:p.panic;renderer.toneMappingExposure=state==='caught'?1.04+Math.sin(deathTime*19)*.13:.99;
+ post.uniforms.time.value=wallClock;post.uniforms.panic.value=state==='caught'?1:state==='menu'?0:p.panic;renderer.toneMappingExposure=state==='caught'?1.04+Math.sin(deathTime*19)*.13:(disturbances.blackout>.05&&state==='play'?.56+.40*Math.abs(Math.sin(disturbances.blackout*22)):.99);
  poseLocust(dt);updateActorShadow();updateMedium(dt);cullWater();composer.render(dt);
 }
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,80)});
